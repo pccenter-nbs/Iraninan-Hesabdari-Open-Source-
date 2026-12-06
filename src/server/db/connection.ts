@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const DATA_DIR = path.resolve(process.cwd(), 'data');
+export const DATA_DIR = process.env.NEGINHESAB_DATA_DIR
+  ? path.resolve(process.env.NEGINHESAB_DATA_DIR)
+  : path.resolve(process.cwd(), 'data');
 export const DB_PATH = path.resolve(DATA_DIR, 'neginhesab.db');
 export const BACKUPS_DIR = path.resolve(DATA_DIR, 'backups');
 

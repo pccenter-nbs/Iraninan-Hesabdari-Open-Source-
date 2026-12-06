@@ -41,6 +41,11 @@ export function SettingsView({ onStoreUpdated }: { onStoreUpdated: (s: StoreSett
   const [users, setUsers] = useState<UserItem[]>([]);
   const [backups, setBackups] = useState<BackupFile[]>([]);
   const [logs, setLogs] = useState<ActivityRow[]>([]);
+  const [exeInfo, setExeInfo] = useState<{ available: boolean; filename: string; sizeMB: number }>({
+    available: false,
+    filename: '',
+    sizeMB: 0,
+  });
   const [notice, setNotice] = useState('');
 
   const [newUser, setNewUser] = useState({ username: '', full_name: '', password: '', role: 'CASHIER' as UserRole });
@@ -51,6 +56,7 @@ export function SettingsView({ onStoreUpdated }: { onStoreUpdated: (s: StoreSett
     apiFetch<UserItem[]>('/api/users').then(setUsers).catch(() => {});
     apiFetch<BackupFile[]>('/api/admin/backups').then(setBackups).catch(() => {});
     apiFetch<ActivityRow[]>('/api/activity-logs').then(setLogs).catch(() => {});
+    apiFetch<{ available: boolean; filename: string; sizeMB: number }>('/api/admin/windows-exe/status').then(setExeInfo).catch(() => {});
   };
 
   useEffect(() => {
@@ -99,6 +105,26 @@ export function SettingsView({ onStoreUpdated }: { onStoreUpdated: (s: StoreSett
     const a = document.createElement('a');
     a.href = url;
     a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadExe = async () => {
+    const token = getAuthToken();
+    const res = await fetch('/api/admin/windows-exe/download', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      setNotice('فایل اجرایی ویندوز یافت نشد.');
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = exeInfo.filename || 'NeginHesab-1.0.0.exe';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -261,7 +287,30 @@ export function SettingsView({ onStoreUpdated }: { onStoreUpdated: (s: StoreSett
       )}
 
       {tab === 'backup' && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5 text-xs">
+        <div className="space-y-5">
+          {/* Windows EXE Download Card */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 text-xs flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">خروجی ویندوز (فایل اجرایی مستقل EXE)</h3>
+              <p className="text-slate-500 mt-1">
+                {exeInfo.available
+                  ? `فایل اجرایی آماده نصب و اجرا روی Windows 10 و Windows 11 است (${exeInfo.filename} · حجم: ${formatNumber(exeInfo.sizeMB)} مگابایت).`
+                  : 'برای ساخت نسخه ویندوز روی سیستم میزبان، دستور npm run build:exe را اجرا کنید.'}
+              </p>
+            </div>
+            {exeInfo.available && (
+              <button
+                type="button"
+                onClick={handleDownloadExe}
+                className="px-4 py-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-medium inline-flex items-center gap-2 shrink-0"
+              >
+                <Download className="w-4 h-4" />
+                <span>دانلود فایل ویندوز ({exeInfo.filename})</span>
+              </button>
+            )}
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold flex items-center gap-1.5">
@@ -317,6 +366,7 @@ export function SettingsView({ onStoreUpdated }: { onStoreUpdated: (s: StoreSett
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 

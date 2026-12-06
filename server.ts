@@ -1,8 +1,7 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { createServer as createViteServer } from 'vite';
 import { getDb, withTransaction } from './src/server/db/connection.ts';
 import { initializeSchema } from './src/server/db/schema.ts';
 import { seedInitialData } from './src/server/db/seed.ts';
@@ -14,7 +13,7 @@ import { treasuryRouter } from './src/server/routes/treasury.ts';
 import { accountingRouter } from './src/server/routes/accounting.ts';
 import { dashboardAdminRouter } from './src/server/routes/dashboardAndAdmin.ts';
 
-async function startServer() {
+export async function startServer(preferredPort?: number): Promise<{ port: number; close: () => void }> {
   const db = getDb();
   initializeSchema(db);
   seedInitialData(db);
@@ -22,7 +21,6 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '25mb' }));
 
-  // Public auth status check
   app.get('/api/auth/status', (_req, res) => {
     const countRow = getDb().prepare('SELECT COUNT(*) as cnt FROM users').get() as { cnt: number };
     const envPasscodeActive = Boolean(process.env.ADMIN_PASSCODE && process.env.ADMIN_PASSCODE.trim().length > 0);
@@ -37,7 +35,6 @@ async function startServer() {
     });
   });
 
-  // One-time first-run administrator setup (atomic, locks once first user exists)
   app.post('/api/auth/bootstrap', (req, res) => {
     try {
       const { username, full_name, password, store_name } = req.body as {
@@ -79,7 +76,6 @@ async function startServer() {
     }
   });
 
-  // Login route
   app.post('/api/auth/login', (req, res) => {
     const { username, password } = req.body as { username: string; password: string };
     if (!password) {
@@ -137,7 +133,6 @@ async function startServer() {
     res.json({ user: req.user });
   });
 
-  // Protected API Routers
   app.use('/api', requireAuth, inventoryRouter);
   app.use('/api', requireAuth, invoicesRouter);
   app.use('/api', requireAuth, partiesRouter);
@@ -145,14 +140,15 @@ async function startServer() {
   app.use('/api', requireAuth, accountingRouter);
   app.use('/api', requireAuth, dashboardAdminRouter);
 
-  // Vite dev middleware or static production assets
   if (process.env.NODE_ENV === 'production') {
-    const distDir = path.resolve(process.cwd(), 'dist');
+    const appDir = process.env.NEGINHESAB_APP_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const distDir = path.resolve(appDir, 'dist');
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   } else {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -160,10 +156,22 @@ async function startServer() {
     app.use(vite.middlewares);
   }
 
-  const PORT = Number(process.env.PORT || 3000);
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`NeginHesab Server running on http://localhost:${PORT}`);
+  const targetPort = preferredPort ?? Number(process.env.PORT || 3000);
+  const host = process.env.NEGINHESAB_ELECTRON ? '127.0.0.1' : '0.0.0.0';
+
+  return await new Promise((resolve) => {
+    const server = app.listen(targetPort, host, () => {
+      const addr = server.address();
+      const actualPort = typeof addr === 'object' && addr ? addr.port : targetPort;
+      console.log(`NeginHesab Server running on http://${host}:${actualPort}`);
+      resolve({
+        port: actualPort,
+        close: () => server.close(),
+      });
+    });
   });
 }
 
-startServer();
+if (!process.env.NEGINHESAB_ELECTRON_EMBEDDED) {
+  startServer();
+}

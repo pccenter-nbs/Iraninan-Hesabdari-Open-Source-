@@ -445,3 +445,43 @@ dashboardAdminRouter.post('/admin/restore', requireRole(['ADMIN']), (req: Authed
     res.status(500).json({ error: err instanceof Error ? err.message : 'خطا در بازیابی اطلاعات' });
   }
 });
+
+// Windows EXE Build Status & Download
+const RELEASE_DIR = path.resolve(process.cwd(), 'release');
+
+function findWindowsExe(): { filename: string; fullPath: string; sizeBytes: number } | null {
+  if (!fs.existsSync(RELEASE_DIR)) return null;
+  const files = fs.readdirSync(RELEASE_DIR).filter((f) => f.endsWith('.exe') && !f.includes('__uninstaller'));
+  if (files.length === 0) return null;
+  const sorted = files
+    .map((f) => {
+      const fullPath = path.resolve(RELEASE_DIR, f);
+      return { filename: f, fullPath, sizeBytes: fs.statSync(fullPath).size };
+    })
+    .filter((x) => x.fullPath.startsWith(RELEASE_DIR + path.sep) && x.sizeBytes > 1024 * 1024)
+    .sort((a, b) => b.sizeBytes - a.sizeBytes);
+  return sorted[0] ?? null;
+}
+
+dashboardAdminRouter.get('/admin/windows-exe/status', requireRole(['ADMIN']), (_req, res) => {
+  const exe = findWindowsExe();
+  if (!exe) {
+    res.json({ available: false, filename: '', sizeMB: 0 });
+    return;
+  }
+  res.json({
+    available: true,
+    filename: exe.filename,
+    sizeMB: Math.round((exe.sizeBytes / (1024 * 1024)) * 10) / 10,
+  });
+});
+
+dashboardAdminRouter.get('/admin/windows-exe/download', requireRole(['ADMIN']), (_req, res) => {
+  const exe = findWindowsExe();
+  if (!exe) {
+    res.status(404).json({ error: 'فایل اجرایی ویندوز هنوز ساخته نشده است.' });
+    return;
+  }
+  res.download(exe.fullPath, exe.filename);
+});
+

@@ -1,21 +1,33 @@
 appId: ir.neginhesab.pos
 productName: NeginHesab
+asar: true
+compression: store
 directories:
   output: release
 files:
   - dist/**/*
-  - server.ts
-  - src/server/**/*
-  - src/utils/**/*
+  - dist-server/**/*
   - electron/**/*
   - package.json
+  - "!node_modules/@google/**/*"
+  - "!node_modules/@tailwindcss/**/*"
+  - "!node_modules/@rolldown/**/*"
+  - "!node_modules/@vitejs/**/*"
+  - "!node_modules/tailwindcss/**/*"
+  - "!node_modules/lightningcss*/**/*"
+  - "!node_modules/lucide-react/**/*"
+  - "!node_modules/motion/**/*"
+  - "!node_modules/react/**/*"
+  - "!node_modules/react-dom/**/*"
+  - "!node_modules/vite/**/*"
+  - "!node_modules/tsx/**/*"
+  - "!node_modules/esbuild/**/*"
+  - "!node_modules/typescript/**/*"
+  - "!node_modules/electron/**/*"
+  - "!node_modules/electron-builder/**/*"
+  - "!node_modules/@types/**/*"
 win:
   target:
-    - nsis
     - portable
-  artifactName: NeginHesab-Setup-${version}.${ext}
-nsis:
-  oneClick: false
-  allowToChangeInstallationDirectory: true
-  createDesktopShortcut: true
-  createStartMenuShortcut: true
+  signAndEditExecutable: false
+  artifactName: NeginHesab-${version}.${ext}
