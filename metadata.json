@@ -1,0 +1,6 @@
+{
+  "name": "نگین‌حساب — نرم‌افزار جامع فروشگاهی و حسابداری",
+  "description": "سیستم جامع فروش، انبارداری، خزانه‌داری و حسابداری دوبل ویژه فروشگاه‌های ایرانی با پشتیبانی کامل از تقویم شمسی و پایگاه داده SQLite",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

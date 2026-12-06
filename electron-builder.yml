@@ -1,0 +1,21 @@
+appId: ir.neginhesab.pos
+productName: NeginHesab
+directories:
+  output: release
+files:
+  - dist/**/*
+  - server.ts
+  - src/server/**/*
+  - src/utils/**/*
+  - electron/**/*
+  - package.json
+win:
+  target:
+    - nsis
+    - portable
+  artifactName: NeginHesab-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
