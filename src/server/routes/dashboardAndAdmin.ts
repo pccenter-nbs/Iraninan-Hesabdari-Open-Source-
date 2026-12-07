@@ -516,8 +516,79 @@ const FALLBACK_BAT_CONTENT = [
 dashboardAdminRouter.get('/admin/windows-bat/download', requireRole(['ADMIN']), (_req, res) => {
   const appDir = process.env.NEGINHESAB_APP_DIR || process.cwd();
   const batPath = path.resolve(appDir, 'build-windows.bat');
-  const content = fs.existsSync(batPath) ? fs.readFileSync(batPath, 'utf8') : FALLBACK_BAT_CONTENT;
+  const raw = fs.existsSync(batPath) ? fs.readFileSync(batPath, 'utf8') : FALLBACK_BAT_CONTENT;
+  const content = raw.replace(/\r?\n/g, '\r\n');
   res.setHeader('Content-Type', 'application/x-bat; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="build-windows.bat"');
+  res.send(content);
+});
+
+const FALLBACK_INSTALL_BAT_CONTENT = [
+  '@echo off',
+  'chcp 65001 >nul',
+  'setlocal EnableExtensions',
+  'echo ============================================',
+  'echo   NeginHesab - Windows Direct Installer',
+  'echo ============================================',
+  'echo.',
+  'set "SCRIPT_DIR=%~dp0"',
+  'if "%SCRIPT_DIR:~-1%"=="\\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"',
+  'set "DOWNLOADS_DIR=%USERPROFILE%\\Downloads"',
+  'set "INSTALL_DIR=%LOCALAPPDATA%\\Programs\\NeginHesab"',
+  'set "TARGET_EXE=%INSTALL_DIR%\\NeginHesab.exe"',
+  'set "FOUND_SETUP="',
+  'set "FOUND_EXE="',
+  'call :find_binaries',
+  'if defined FOUND_SETUP goto :run_setup',
+  'if defined FOUND_EXE goto :install_portable',
+  'if exist "%SCRIPT_DIR%\\package.json" goto :build_and_install',
+  'echo [ERROR] NeginHesab executable was not found.',
+  'echo Please download "NeginHesab-1.0.0.exe" from the NeginHesab app into this folder or Downloads, then run this installer again.',
+  'pause',
+  'exit /b 1',
+  ':find_binaries',
+  'for %%D in ("%SCRIPT_DIR%" "%SCRIPT_DIR%\\release" "%DOWNLOADS_DIR%") do (',
+  '  if exist "%%~D" (',
+  '    for %%F in ("%%~D\\NeginHesab Setup*.exe") do (if exist "%%~F" set "FOUND_SETUP=%%~F")',
+  '    for %%F in ("%%~D\\NeginHesab-*.exe" "%%~D\\NeginHesab.exe") do (if exist "%%~F" (echo %%~nxF | findstr /I "Setup uninstaller" >nul || set "FOUND_EXE=%%~F"))',
+  '  )',
+  ')',
+  'goto :eof',
+  ':run_setup',
+  'start "" "%FOUND_SETUP%"',
+  'exit /b 0',
+  ':build_and_install',
+  'where node >nul 2>nul || (echo [ERROR] Node.js not found. & pause & exit /b 1)',
+  'pushd "%SCRIPT_DIR%"',
+  'if not exist "node_modules" (call npm install || goto :build_fail)',
+  'call npm run build || goto :build_fail',
+  'call npm run build:server || goto :build_fail',
+  'call npx electron-builder --win --x64 --config electron-builder-win.yml || goto :build_fail',
+  'popd',
+  'call :find_binaries',
+  'if defined FOUND_SETUP goto :run_setup',
+  'if defined FOUND_EXE goto :install_portable',
+  'pause',
+  'exit /b 1',
+  ':build_fail',
+  'popd',
+  'pause',
+  'exit /b 1',
+  ':install_portable',
+  'taskkill /IM "NeginHesab.exe" /F >nul 2>nul',
+  'if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"',
+  'copy /Y "%FOUND_EXE%" "%TARGET_EXE%" >nul || (pause & exit /b 1)',
+  'powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $desk = [Environment]::GetFolderPath(\'Desktop\'); $s1 = $ws.CreateShortcut((Join-Path $desk \'NeginHesab.lnk\')); $s1.TargetPath = $env:TARGET_EXE; $s1.WorkingDirectory = $env:INSTALL_DIR; $s1.Save(); $prog = Join-Path ([Environment]::GetFolderPath(\'Programs\')) \'NeginHesab\'; New-Item -ItemType Directory -Force -Path $prog | Out-Null; $s2 = $ws.CreateShortcut((Join-Path $prog \'NeginHesab.lnk\')); $s2.TargetPath = $env:TARGET_EXE; $s2.WorkingDirectory = $env:INSTALL_DIR; $s2.Save()"',
+  'start "" "%TARGET_EXE%"',
+  'exit /b 0',
+].join('\r\n');
+
+dashboardAdminRouter.get('/admin/windows-install-bat/download', requireRole(['ADMIN']), (_req, res) => {
+  const appDir = process.env.NEGINHESAB_APP_DIR || process.cwd();
+  const batPath = path.resolve(appDir, 'install-windows.bat');
+  const raw = fs.existsSync(batPath) ? fs.readFileSync(batPath, 'utf8') : FALLBACK_INSTALL_BAT_CONTENT;
+  const content = raw.replace(/\r?\n/g, '\r\n');
+  res.setHeader('Content-Type', 'application/x-bat; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="install-windows.bat"');
   res.send(content);
 });

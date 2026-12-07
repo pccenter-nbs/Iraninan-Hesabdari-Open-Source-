@@ -151,6 +151,26 @@ export function SettingsView({ onStoreUpdated }: { onStoreUpdated: (s: StoreSett
     URL.revokeObjectURL(url);
   };
 
+  const handleDownloadInstallBat = async () => {
+    const token = getAuthToken();
+    const res = await fetch('/api/admin/windows-install-bat/download', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      setNotice('خطا در دریافت فایل install-windows.bat');
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'install-windows.bat';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   const handleRestoreFromFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -319,6 +339,14 @@ export function SettingsView({ onStoreUpdated }: { onStoreUpdated: (s: StoreSett
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleDownloadInstallBat}
+                className="px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-medium inline-flex items-center gap-2"
+              >
+                <Download className="w-4 h-4" />
+                <span>دانلود فایل نصب مستقیم ویندوز (.bat)</span>
+              </button>
               <button
                 type="button"
                 onClick={handleDownloadBat}
