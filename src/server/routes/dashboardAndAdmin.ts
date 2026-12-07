@@ -485,3 +485,39 @@ dashboardAdminRouter.get('/admin/windows-exe/download', requireRole(['ADMIN']), 
   res.download(exe.fullPath, exe.filename);
 });
 
+const FALLBACK_BAT_CONTENT = [
+  '@echo off',
+  'chcp 65001 >nul',
+  'setlocal',
+  'cd /d "%~dp0"',
+  'echo ============================================',
+  'echo   NeginHesab - Windows Installer Builder',
+  'echo ============================================',
+  'where node >nul 2>nul',
+  'if errorlevel 1 (',
+  '  echo [ERROR] Node.js not found. Please install Node.js 22+ from https://nodejs.org',
+  '  pause',
+  '  exit /b 1',
+  ')',
+  'if not exist "node_modules" (',
+  '  call npm install',
+  '  if errorlevel 1 exit /b 1',
+  ')',
+  'call npm run build',
+  'if errorlevel 1 exit /b 1',
+  'call npm run build:server',
+  'if errorlevel 1 exit /b 1',
+  'call npx electron-builder --win --x64 --config electron-builder-win.yml',
+  'if errorlevel 1 exit /b 1',
+  'if exist "release" start "" "release"',
+  'pause',
+].join('\r\n');
+
+dashboardAdminRouter.get('/admin/windows-bat/download', requireRole(['ADMIN']), (_req, res) => {
+  const appDir = process.env.NEGINHESAB_APP_DIR || process.cwd();
+  const batPath = path.resolve(appDir, 'build-windows.bat');
+  const content = fs.existsSync(batPath) ? fs.readFileSync(batPath, 'utf8') : FALLBACK_BAT_CONTENT;
+  res.setHeader('Content-Type', 'application/x-bat; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="build-windows.bat"');
+  res.send(content);
+});

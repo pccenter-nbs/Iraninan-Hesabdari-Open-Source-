@@ -131,6 +131,26 @@ export function SettingsView({ onStoreUpdated }: { onStoreUpdated: (s: StoreSett
     URL.revokeObjectURL(url);
   };
 
+  const handleDownloadBat = async () => {
+    const token = getAuthToken();
+    const res = await fetch('/api/admin/windows-bat/download', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      setNotice('خطا در دریافت فایل build-windows.bat');
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'build-windows.bat';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   const handleRestoreFromFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -298,16 +318,26 @@ export function SettingsView({ onStoreUpdated }: { onStoreUpdated: (s: StoreSett
                   : 'برای ساخت نسخه ویندوز روی سیستم میزبان، دستور npm run build:exe را اجرا کنید.'}
               </p>
             </div>
-            {exeInfo.available && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={handleDownloadExe}
-                className="px-4 py-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-medium inline-flex items-center gap-2 shrink-0"
+                onClick={handleDownloadBat}
+                className="px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-medium inline-flex items-center gap-2"
               >
                 <Download className="w-4 h-4" />
-                <span>دانلود فایل ویندوز ({exeInfo.filename})</span>
+                <span>دانلود فایل ساخت ویندوز (.bat)</span>
               </button>
-            )}
+              {exeInfo.available && (
+                <button
+                  type="button"
+                  onClick={handleDownloadExe}
+                  className="px-4 py-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-medium inline-flex items-center gap-2"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>دانلود فایل ویندوز ({exeInfo.filename})</span>
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5 text-xs">
